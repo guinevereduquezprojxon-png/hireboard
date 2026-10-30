@@ -134,8 +134,8 @@ export function CandidateFormDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  candidate?: Candidate | null;
-  defaultDate?: string;
+  candidate?: Candidate | null | undefined;
+  defaultDate?: string | undefined;
 }) {
   const [form, setForm] = useState<CandidateInput>(blank());
   const [errors, setErrors] = useState<Record<string, string>>({});
