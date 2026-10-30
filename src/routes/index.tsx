@@ -32,7 +32,7 @@ function CalendarPage() {
   const [offset, setOffset] = useState(0);
   const weekStart = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), offset);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const weekEnd = days[6];
+  const weekEnd = addDays(weekStart, 6);
 
   const sorted = useMemo(() => sortChronologically(candidates), [candidates]);
   const todayStr = format(new Date(), "yyyy-MM-dd");
