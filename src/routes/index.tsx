@@ -1,24 +1,200 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { addDays, addWeeks, format, isSameDay, isToday, parseISO, startOfWeek } from "date-fns";
+import { ChevronLeft, ChevronRight, Plus, Clock, CalendarDays } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { formatTime, sortChronologically, useCandidates } from "@/lib/candidates";
+import {
+  CandidateModals,
+  LinkedinLink,
+  StageBadge,
+  prettyDate,
+  stageClasses,
+  useCandidateModals,
+} from "@/components/candidates/ui";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Interview Calendar · Hireboard" },
+      { name: "description", content: "Weekly calendar of candidate interviews and recruitment events." },
+      { property: "og:title", content: "Interview Calendar · Hireboard" },
+      { property: "og:description", content: "Weekly calendar of candidate interviews and recruitment events." },
+    ],
+  }),
+  component: CalendarPage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function CalendarPage() {
+  const candidates = useCandidates();
+  const m = useCandidateModals();
+  const [offset, setOffset] = useState(0);
+  const weekStart = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), offset);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekEnd = addDays(weekStart, 6);
+
+  const sorted = useMemo(() => sortChronologically(candidates), [candidates]);
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const upcoming = sorted.filter((c) => c.interviewDate >= todayStr);
+  const past = sorted.filter((c) => c.interviewDate < todayStr).reverse();
+
+  const monthLabel =
+    format(weekStart, "MMMM") === format(weekEnd, "MMMM")
+      ? format(weekStart, "MMMM yyyy")
+      : `${format(weekStart, "MMM")} – ${format(weekEnd, "MMM yyyy")}`;
+
+  return (
+    <div className="mx-auto max-w-7xl p-4 md:p-8">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">Interview Calendar</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{monthLabel}</h1>
+          <p className="text-sm text-muted-foreground">
+            Week of {format(weekStart, "MMM d")} – {format(weekEnd, "MMM d")}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center rounded-md border bg-card shadow-soft">
+            <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => setOffset((o) => o - 1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setOffset(0)}>
+              Today
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Next week" onClick={() => setOffset((o) => o + 1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <Button onClick={() => m.openAdd()}>
+            <Plus className="h-4 w-4" /> Add Candidate
+          </Button>
+        </div>
+      </header>
+
+      <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
+        <div className="grid min-w-[760px] grid-cols-7 divide-x">
+          {days.map((day) => {
+            const list = sorted.filter((c) => isSameDay(parseISO(c.interviewDate), day));
+            const today = isToday(day);
+            return (
+              <div key={day.toISOString()} className="flex min-h-[260px] flex-col">
+                <div className={cn("border-b px-3 py-2.5", today && "bg-muted/60")}>
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {format(day, "EEE")}
+                  </div>
+                  <div
+                    className={cn(
+                      "mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full text-sm font-semibold",
+                      today && "bg-primary px-2 text-primary-foreground",
+                    )}
+                  >
+                    {format(day, "d")}
+                  </div>
+                </div>
+                <div
+                  className="group flex flex-1 flex-col gap-1.5 p-2"
+                  onDoubleClick={() => m.openAdd(format(day, "yyyy-MM-dd"))}
+                >
+                  {list.map((c) => (
+                    <button
+                      key={c.id}
+                      onClick={() => m.openView(c)}
+                      className={cn(
+                        "rounded-md border-l-[3px] px-2 py-1.5 text-left transition hover:shadow-soft hover:brightness-[0.98]",
+                        stageClasses[c.stage].card,
+                      )}
+                    >
+                      <div className="truncate text-xs font-semibold">{c.fullName}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {formatTime(c.interviewTime) || "All day"}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] font-medium opacity-80">{c.stage}</div>
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => m.openAdd(format(day, "yyyy-MM-dd"))}
+                    className="mt-auto rounded-md py-1 text-xs text-muted-foreground opacity-0 transition hover:bg-muted group-hover:opacity-100"
+                  >
+                    + Add
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <section className="mt-10">
+        <h2 className="mb-4 text-lg font-semibold tracking-tight">Upcoming Interviews &amp; Events</h2>
+        {upcoming.length === 0 && (
+          <div className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
+            No upcoming interviews. Add a candidate to schedule one.
+          </div>
+        )}
+        <div className="grid gap-2">
+          {upcoming.map((c) => (
+            <EventRow key={c.id} c={c} onOpen={() => m.openView(c)} onEdit={() => m.openEdit(c)} />
+          ))}
+        </div>
+        {past.length > 0 && (
+          <>
+            <h3 className="mb-3 mt-8 text-sm font-medium text-muted-foreground">Past interviews</h3>
+            <div className="grid gap-2 opacity-75">
+              {past.map((c) => (
+                <EventRow key={c.id} c={c} onOpen={() => m.openView(c)} onEdit={() => m.openEdit(c)} />
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+
+      <CandidateModals m={m} candidates={candidates} />
+    </div>
+  );
+}
+
+function EventRow({
+  c,
+  onOpen,
+  onEdit,
+}: {
+  c: ReturnType<typeof useCandidates>[number];
+  onOpen: () => void;
+  onEdit: () => void;
+}) {
   return (
     <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
+      onClick={onOpen}
+      className="grid cursor-pointer grid-cols-1 items-center gap-3 rounded-lg border bg-card p-4 shadow-soft transition hover:border-ring md:grid-cols-[1.4fr_1.2fr_auto_2fr_auto]"
     >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+      <div className="flex items-center gap-3">
+        <span className={cn("h-8 w-1 rounded-full", stageClasses[c.stage].dot)} />
+        <div>
+          <div className="font-medium">{c.fullName}</div>
+          <LinkedinLink url={c.linkedinUrl} />
+        </div>
+      </div>
+      <div className="text-sm">
+        <div className="flex items-center gap-1.5">
+          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" /> {prettyDate(c.interviewDate)}
+        </div>
+        <div className="flex items-center gap-1.5 text-muted-foreground">
+          <Clock className="h-3.5 w-3.5" /> {formatTime(c.interviewTime) || "Time not set"}
+        </div>
+      </div>
+      <StageBadge stage={c.stage} />
+      <p className="line-clamp-2 text-sm text-muted-foreground">{c.notes || "—"}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={(e) => {
+          e.stopPropagation();
+          onEdit();
+        }}
+      >
+        View / Edit
+      </Button>
     </div>
   );
 }
