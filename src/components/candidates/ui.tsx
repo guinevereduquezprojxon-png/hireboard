@@ -65,7 +65,7 @@ export const stageClasses: Record<Stage, { dot: string; chip: string; card: stri
   },
 };
 
-export function StageBadge({ stage, className }: { stage: Stage; className?: string }) {
+export function StageBadge({ stage, className }: { stage: Stage; className?: string | undefined }) {
   return (
     <span
       data-stage={STAGE_KEY[stage]}
@@ -164,19 +164,19 @@ export function CandidateFormDialog({
     e.preventDefault();
     const errs: Record<string, string> = {};
     const name = form.fullName.trim();
-    if (!name) errs.fullName = "Full name is required.";
-    else if (name.length > 100) errs.fullName = "Keep the name under 100 characters.";
-    if (!form.interviewDate) errs.interviewDate = "Interview date is required.";
+    if (!name) errs["fullName"] = "Full name is required.";
+    else if (name.length > 100) errs["fullName"] = "Keep the name under 100 characters.";
+    if (!form.interviewDate) errs["interviewDate"] = "Interview date is required.";
     const url = form.linkedinUrl.trim();
     if (url) {
       try {
         const u = new URL(url.startsWith("http") ? url : `https://${url}`);
-        if (!u.hostname.includes("linkedin.")) errs.linkedinUrl = "Enter a LinkedIn URL.";
+        if (!u.hostname.includes("linkedin.")) errs["linkedinUrl"] = "Enter a LinkedIn URL.";
       } catch {
-        errs.linkedinUrl = "Enter a valid URL.";
+        errs["linkedinUrl"] = "Enter a valid URL.";
       }
     }
-    if (form.notes.length > 2000) errs.notes = "Notes must be under 2000 characters.";
+    if (form.notes.length > 2000) errs["notes"] = "Notes must be under 2000 characters.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -205,14 +205,14 @@ export function CandidateFormDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4" noValidate>
-          <Field label="Full Name" required error={errors.fullName} id="fullName">
+          <Field label="Full Name" required error={errors["fullName"]} id="fullName">
             <Input id="fullName" value={form.fullName} onChange={(e) => upd("fullName", e.target.value)} placeholder="Jane Doe" />
           </Field>
-          <Field label="LinkedIn Profile URL" error={errors.linkedinUrl} id="linkedin">
+          <Field label="LinkedIn Profile URL" error={errors["linkedinUrl"]} id="linkedin">
             <Input id="linkedin" value={form.linkedinUrl} onChange={(e) => upd("linkedinUrl", e.target.value)} placeholder="https://linkedin.com/in/…" />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Interview Date" required error={errors.interviewDate} id="date">
+            <Field label="Interview Date" required error={errors["interviewDate"]} id="date">
               <Input id="date" type="date" value={form.interviewDate} onChange={(e) => upd("interviewDate", e.target.value)} />
             </Field>
             <Field label="Interview Time" id="time">
@@ -222,7 +222,7 @@ export function CandidateFormDialog({
           <Field label="Recruitment Stage" id="stage">
             <StageSelect id="stage" value={form.stage} onChange={(s) => upd("stage", s)} />
           </Field>
-          <Field label="Notes" error={errors.notes} id="notes">
+          <Field label="Notes" error={errors["notes"]} id="notes">
             <Textarea id="notes" rows={4} value={form.notes} onChange={(e) => upd("notes", e.target.value)} placeholder="Anything worth remembering…" />
           </Field>
           <DialogFooter>
@@ -245,8 +245,8 @@ function Field({
   children,
 }: {
   label: string;
-  required?: boolean;
-  error?: string;
+  required?: boolean | undefined;
+  error?: string | undefined;
   id: string;
   children: React.ReactNode;
 }) {
@@ -360,7 +360,7 @@ export function DeleteConfirm({
   open: boolean;
   onOpenChange: (o: boolean) => void;
   candidate: Candidate | null;
-  onDeleted?: () => void;
+  onDeleted?: (() => void) | undefined;
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
