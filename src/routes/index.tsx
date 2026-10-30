@@ -106,6 +106,7 @@ function CalendarPage() {
                       )}
                     >
                       <div className="truncate text-xs font-semibold">{c.fullName}</div>
+                      {c.role && <div className="truncate text-[11px] text-muted-foreground">{c.role}</div>}
                       <div className="text-[11px] text-muted-foreground">
                         {formatTime(c.interviewTime) || "All day"}
                       </div>
@@ -172,6 +173,7 @@ function EventRow({
         <span className={cn("h-8 w-1 rounded-full", stageClasses[c.stage].dot)} />
         <div>
           <div className="font-medium">{c.fullName}</div>
+          {c.role && <div className="text-xs text-muted-foreground">{c.role}</div>}
           <LinkedinLink url={c.linkedinUrl} />
         </div>
       </div>

@@ -119,6 +119,7 @@ export function prettyDate(d: string, fmt = "EEE, MMM d, yyyy") {
 
 const blank = (date?: string): CandidateInput => ({
   fullName: "",
+  role: "",
   linkedinUrl: "",
   interviewDate: date ?? format(new Date(), "yyyy-MM-dd"),
   interviewTime: "",
@@ -147,6 +148,7 @@ export function CandidateFormDialog({
       candidate
         ? {
             fullName: candidate.fullName,
+            role: candidate.role ?? "",
             linkedinUrl: candidate.linkedinUrl,
             interviewDate: candidate.interviewDate,
             interviewTime: candidate.interviewTime,
@@ -176,6 +178,7 @@ export function CandidateFormDialog({
         errs["linkedinUrl"] = "Enter a valid URL.";
       }
     }
+    if (form.role.length > 100) errs["role"] = "Keep the role under 100 characters.";
     if (form.notes.length > 2000) errs["notes"] = "Notes must be under 2000 characters.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -183,6 +186,7 @@ export function CandidateFormDialog({
     const data: CandidateInput = {
       ...form,
       fullName: name,
+      role: form.role.trim(),
       linkedinUrl: url && !url.startsWith("http") ? `https://${url}` : url,
     };
     if (candidate) {
@@ -207,6 +211,9 @@ export function CandidateFormDialog({
         <form onSubmit={submit} className="grid gap-4" noValidate>
           <Field label="Full Name" required error={errors["fullName"]} id="fullName">
             <Input id="fullName" value={form.fullName} onChange={(e) => upd("fullName", e.target.value)} placeholder="Jane Doe" />
+          </Field>
+          <Field label="Role" error={errors["role"]} id="role">
+            <Input id="role" value={form.role} onChange={(e) => upd("role", e.target.value)} placeholder="e.g. Senior Frontend Engineer" />
           </Field>
           <Field label="LinkedIn Profile URL" error={errors["linkedinUrl"]} id="linkedin">
             <Input id="linkedin" value={form.linkedinUrl} onChange={(e) => upd("linkedinUrl", e.target.value)} placeholder="https://linkedin.com/in/…" />
@@ -294,6 +301,7 @@ export function CandidateDetailDialog({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-xl">{candidate.fullName}</DialogTitle>
+            {candidate.role && <p className="text-sm text-muted-foreground">{candidate.role}</p>}
             <DialogDescription asChild>
               <div>
                 <StageBadge stage={candidate.stage} />
