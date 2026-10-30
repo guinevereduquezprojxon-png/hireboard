@@ -107,7 +107,10 @@ function TrackingPage() {
                     className="cursor-pointer rounded-lg border bg-card p-3 shadow-soft transition hover:border-ring"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-medium leading-tight">{c.fullName}</div>
+                      <div>
+                        <div className="font-medium leading-tight">{c.fullName}</div>
+                        {c.role && <div className="mt-0.5 text-xs text-muted-foreground">{c.role}</div>}
+                      </div>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                           <Button variant="ghost" size="icon" className="-mr-1 -mt-1 h-7 w-7" aria-label="Actions">

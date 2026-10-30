@@ -19,6 +19,7 @@ export const STAGE_KEY: Record<Stage, "scheduled" | "finished" | "sent" | "submi
 export interface Candidate {
   id: string;
   fullName: string;
+  role: string;
   linkedinUrl: string;
   interviewDate: string; // yyyy-MM-dd
   interviewTime: string; // HH:mm or ""
@@ -41,11 +42,11 @@ function seed(): Candidate[] {
   const d = (n: number) => format(addDays(mon, n), "yyyy-MM-dd");
   const now = new Date().toISOString();
   const rows: CandidateInput[] = [
-    { fullName: "Maya Thompson", linkedinUrl: "https://linkedin.com/in/mayathompson", interviewDate: d(0), interviewTime: "10:00", stage: "Interview Finished", notes: "Strong system design skills." },
-    { fullName: "Daniel Okafor", linkedinUrl: "https://linkedin.com/in/danielokafor", interviewDate: d(2), interviewTime: "14:30", stage: "Interview Scheduled", notes: "Frontend role, 2nd round." },
-    { fullName: "Sofia Martins", linkedinUrl: "", interviewDate: d(3), interviewTime: "", stage: "Offer Letter Sent", notes: "Awaiting response by Friday." },
-    { fullName: "Liam Chen", linkedinUrl: "https://linkedin.com/in/liamchen", interviewDate: d(4), interviewTime: "09:15", stage: "Interview Scheduled", notes: "Product designer portfolio review." },
-    { fullName: "Aisha Rahman", linkedinUrl: "https://linkedin.com/in/aisharahman", interviewDate: d(8), interviewTime: "11:00", stage: "Offer Letter Submitted", notes: "Signed. Start date TBD." },
+    { fullName: "Maya Thompson", role: "Backend Engineer", linkedinUrl: "https://linkedin.com/in/mayathompson", interviewDate: d(0), interviewTime: "10:00", stage: "Interview Finished", notes: "Strong system design skills." },
+    { fullName: "Daniel Okafor", role: "Frontend Engineer", linkedinUrl: "https://linkedin.com/in/danielokafor", interviewDate: d(2), interviewTime: "14:30", stage: "Interview Scheduled", notes: "Frontend role, 2nd round." },
+    { fullName: "Sofia Martins", role: "Data Analyst", linkedinUrl: "", interviewDate: d(3), interviewTime: "", stage: "Offer Letter Sent", notes: "Awaiting response by Friday." },
+    { fullName: "Liam Chen", role: "Product Designer", linkedinUrl: "https://linkedin.com/in/liamchen", interviewDate: d(4), interviewTime: "09:15", stage: "Interview Scheduled", notes: "Product designer portfolio review." },
+    { fullName: "Aisha Rahman", role: "Engineering Manager", linkedinUrl: "https://linkedin.com/in/aisharahman", interviewDate: d(8), interviewTime: "11:00", stage: "Offer Letter Submitted", notes: "Signed. Start date TBD." },
   ];
   return rows.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, updatedAt: now }));
 }
@@ -55,7 +56,7 @@ function ensureLoaded() {
   loaded = true;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    state = raw ? (JSON.parse(raw) as Candidate[]) : seed();
+    state = raw ? (JSON.parse(raw) as Candidate[]).map((c) => ({ ...c, role: c.role ?? "" })) : seed();
     if (!raw) persist();
   } catch {
     state = [];
