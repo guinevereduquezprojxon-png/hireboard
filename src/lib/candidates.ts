@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { addDays, format, startOfWeek } from "date-fns";
+import type { InterviewSchedule } from "@/lib/scheduling";
 
 export const STAGES = [
   "Interview Scheduled",
@@ -25,6 +26,7 @@ export interface Candidate {
   interviewTime: string; // HH:mm or ""
   stage: Stage;
   notes: string;
+  schedule?: InterviewSchedule;
   createdAt: string;
   updatedAt: string;
 }
@@ -99,7 +101,15 @@ export const candidateStore = {
   },
   update(id: string, patch: Partial<CandidateInput>) {
     ensureLoaded();
-    set(state.map((c) => (c.id === id ? { ...c, ...patch, updatedAt: new Date().toISOString() } : c)));
+    set(state.map((c) => {
+      if (c.id !== id) return c;
+      const changedTime = (patch.interviewDate !== undefined && patch.interviewDate !== c.interviewDate) ||
+        (patch.interviewTime !== undefined && patch.interviewTime !== c.interviewTime);
+      return { ...c, ...patch,
+        ...(changedTime && c.schedule && !patch.schedule ? { schedule: { ...c.schedule, confirmation: "Awaiting candidate" as const } } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+    }));
   },
   remove(id: string) {
     ensureLoaded();

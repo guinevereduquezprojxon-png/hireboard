@@ -4,6 +4,7 @@ import { CalendarDays, MoreHorizontal, Pencil, Plus, Trash2, Eye, ArrowRight } f
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ScheduleSummary } from "@/components/candidates/scheduling";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +39,8 @@ export const Route = createFileRoute("/candidates")({
       { name: "description", content: "Track candidates across every stage of the hiring pipeline." },
       { property: "og:title", content: "Candidate Tracking · Hireboard" },
       { property: "og:description", content: "Track candidates across every stage of the hiring pipeline." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: TrackingPage,
@@ -124,6 +127,9 @@ function TrackingPage() {
                           <DropdownMenuItem onClick={() => m.openEdit(c)}>
                             <Pencil className="h-4 w-4" /> Edit
                           </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => m.openSchedule(c)}>
+                            <CalendarDays className="h-4 w-4" /> Coordinate schedule
+                          </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuLabel className="text-xs text-muted-foreground">Move to</DropdownMenuLabel>
                           {STAGES.filter((s) => s !== c.stage).map((s) => (
@@ -144,6 +150,7 @@ function TrackingPage() {
                       {c.interviewTime && ` · ${formatTime(c.interviewTime)}`}
                     </div>
                     {c.notes && <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{c.notes}</p>}
+                    <div className="mt-2"><ScheduleSummary candidate={c} /></div>
                     <div className="mt-3 flex items-center justify-between gap-2">
                       <StageBadge stage={c.stage} className="text-[10px]" />
                       <LinkedinLink url={c.linkedinUrl} />

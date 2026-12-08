@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { CalendarDays, Clock, Linkedin, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, CalendarCheck, Clock, Linkedin, Pencil, Trash2 } from "lucide-react";
+import { DownloadInterview, ScheduleDialog, ScheduleSummary } from "@/components/candidates/scheduling";
+import { scheduleConflicts } from "@/lib/scheduling";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
   STAGES,
   STAGE_KEY,
   candidateStore,
+  useCandidates,
   formatTime,
   type Candidate,
   type CandidateInput,
@@ -139,6 +142,7 @@ export function CandidateFormDialog({
   defaultDate?: string | undefined;
 }) {
   const [form, setForm] = useState<CandidateInput>(blank());
+  const candidates = useCandidates();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -180,6 +184,9 @@ export function CandidateFormDialog({
     }
     if (form.role.length > 100) errs["role"] = "Keep the role under 100 characters.";
     if (form.notes.length > 2000) errs["notes"] = "Notes must be under 2000 characters.";
+    if (candidate && scheduleConflicts({ ...candidate, ...form }, candidates).length) {
+      errs["interviewTime"] = "An assigned interviewer is already booked at this time.";
+    }
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -222,7 +229,7 @@ export function CandidateFormDialog({
             <Field label="Interview Date" required error={errors["interviewDate"]} id="date">
               <Input id="date" type="date" value={form.interviewDate} onChange={(e) => upd("interviewDate", e.target.value)} />
             </Field>
-            <Field label="Interview Time" id="time">
+            <Field label="Interview Time" id="time" error={errors["interviewTime"]}>
               <Input id="time" type="time" value={form.interviewTime} onChange={(e) => upd("interviewTime", e.target.value)} />
             </Field>
           </div>
@@ -288,10 +295,12 @@ export function CandidateDetailDialog({
   candidate,
   onOpenChange,
   onEdit,
+  onSchedule,
 }: {
   candidate: Candidate | null;
   onOpenChange: (o: boolean) => void;
   onEdit: (c: Candidate) => void;
+  onSchedule: (c: Candidate) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   if (!candidate) return null;
@@ -318,6 +327,13 @@ export function CandidateDetailDialog({
               <span className="text-foreground">{formatTime(candidate.interviewTime) || "Time not set"}</span>
             </div>
             <LinkedinLink url={candidate.linkedinUrl} />
+            <ScheduleSummary candidate={candidate} />
+            {candidate.schedule?.availability && <div><Label className="mb-1 block text-xs text-muted-foreground">Candidate availability</Label><p className="whitespace-pre-wrap break-words">{candidate.schedule.availability}</p></div>}
+            {candidate.schedule?.location && <div><Label className="mb-1 block text-xs text-muted-foreground">Meeting link or location</Label><p className="break-words">{candidate.schedule.location}</p></div>}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => onSchedule(candidate)}><CalendarCheck /> Coordinate schedule</Button>
+              <DownloadInterview candidate={candidate} />
+            </div>
             <div>
               <Label className="mb-1.5 block text-xs text-muted-foreground">Stage</Label>
               <StageSelect
@@ -403,7 +419,11 @@ export function useCandidateModals() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Candidate | null>(null);
   const [defaultDate, setDefaultDate] = useState<string | undefined>();
+  const [schedulingId, setSchedulingId] = useState<string | null>(null);
   return {
+    schedulingId,
+    closeSchedule: () => setSchedulingId(null),
+    openSchedule: (c: Candidate) => { setViewingId(null); setSchedulingId(c.id); },
     viewingId: viewing,
     openView: (c: Candidate) => setViewingId(c.id),
     closeView: () => setViewingId(null),
@@ -432,9 +452,11 @@ export function CandidateModals({
   candidates: Candidate[];
 }) {
   const viewing = candidates.find((c) => c.id === m.viewingId) ?? null;
+  const scheduling = candidates.find((c) => c.id === m.schedulingId);
   return (
     <>
-      <CandidateDetailDialog candidate={viewing} onOpenChange={(o) => !o && m.closeView()} onEdit={m.openEdit} />
+      <CandidateDetailDialog candidate={viewing} onOpenChange={(o) => !o && m.closeView()} onEdit={m.openEdit} onSchedule={m.openSchedule} />
+      {scheduling && <ScheduleDialog key={scheduling.id} candidate={scheduling} candidates={candidates} onClose={m.closeSchedule} />}
       <CandidateFormDialog
         open={m.formOpen}
         onOpenChange={m.setFormOpen}

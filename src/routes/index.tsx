@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { addDays, addWeeks, format, isSameDay, isToday, parseISO, startOfWeek } from "date-fns";
-import { ChevronLeft, ChevronRight, Plus, Clock, CalendarDays } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Clock, CalendarDays, CalendarCheck, Users } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ScheduleSummary } from "@/components/candidates/scheduling";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { formatTime, sortChronologically, useCandidates } from "@/lib/candidates";
@@ -21,6 +24,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Weekly calendar of candidate interviews and recruitment events." },
       { property: "og:title", content: "Interview Calendar · Hireboard" },
       { property: "og:description", content: "Weekly calendar of candidate interviews and recruitment events." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: CalendarPage,
@@ -30,11 +35,14 @@ function CalendarPage() {
   const candidates = useCandidates();
   const m = useCandidateModals();
   const [offset, setOffset] = useState(0);
+  const [interviewer, setInterviewer] = useState("");
   const weekStart = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), offset);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekEnd = addDays(weekStart, 6);
 
-  const sorted = useMemo(() => sortChronologically(candidates), [candidates]);
+  const sorted = useMemo(() => sortChronologically(candidates.filter((candidate) =>
+    !interviewer.trim() || candidate.schedule?.interviewers.toLowerCase().includes(interviewer.trim().toLowerCase()),
+  )), [candidates, interviewer]);
   const todayStr = format(new Date(), "yyyy-MM-dd");
   const upcoming = sorted.filter((c) => c.interviewDate >= todayStr);
   const past = sorted.filter((c) => c.interviewDate < todayStr).reverse();
@@ -72,6 +80,13 @@ function CalendarPage() {
         </div>
       </header>
 
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="grid w-full max-w-sm gap-1.5">
+          <Label htmlFor="interviewer-filter" className="flex items-center gap-1.5"><Users className="h-4 w-4" /> Interviewer</Label>
+          <Input id="interviewer-filter" placeholder="All interviewers" value={interviewer} onChange={(e) => setInterviewer(e.target.value)} />
+        </div>
+        <p className="text-xs text-muted-foreground">{sorted.length} interviews{interviewer.trim() ? ` · ${interviewer.trim()}` : ""}</p>
+      </div>
       <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
         <div className="grid min-w-[760px] grid-cols-7 divide-x">
           {days.map((day) => {
@@ -111,6 +126,7 @@ function CalendarPage() {
                         {formatTime(c.interviewTime) || "All day"}
                       </div>
                       <div className="mt-0.5 truncate text-[10px] font-medium opacity-80">{c.stage}</div>
+                      {c.schedule && <><div className="mt-1 truncate text-[10px]">{c.schedule.interviewers} · {c.schedule.duration} min</div><div className="text-[10px]">{c.schedule.confirmation}</div></>}
                     </button>
                   ))}
                   <button
@@ -130,12 +146,12 @@ function CalendarPage() {
         <h2 className="mb-4 text-lg font-semibold tracking-tight">Upcoming Interviews &amp; Events</h2>
         {upcoming.length === 0 && (
           <div className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
-            No upcoming interviews. Add a candidate to schedule one.
+            {interviewer.trim() ? "No upcoming interviews for this interviewer." : "No upcoming interviews. Add a candidate to schedule one."}
           </div>
         )}
         <div className="grid gap-2">
           {upcoming.map((c) => (
-            <EventRow key={c.id} c={c} onOpen={() => m.openView(c)} onEdit={() => m.openEdit(c)} />
+            <EventRow key={c.id} c={c} onOpen={() => m.openView(c)} onEdit={() => m.openEdit(c)} onSchedule={() => m.openSchedule(c)} />
           ))}
         </div>
         {past.length > 0 && (
@@ -143,7 +159,7 @@ function CalendarPage() {
             <h3 className="mb-3 mt-8 text-sm font-medium text-muted-foreground">Past interviews</h3>
             <div className="grid gap-2 opacity-75">
               {past.map((c) => (
-                <EventRow key={c.id} c={c} onOpen={() => m.openView(c)} onEdit={() => m.openEdit(c)} />
+                <EventRow key={c.id} c={c} onOpen={() => m.openView(c)} onEdit={() => m.openEdit(c)} onSchedule={() => m.openSchedule(c)} />
               ))}
             </div>
           </>
@@ -159,10 +175,12 @@ function EventRow({
   c,
   onOpen,
   onEdit,
+  onSchedule,
 }: {
   c: ReturnType<typeof useCandidates>[number];
   onOpen: () => void;
   onEdit: () => void;
+  onSchedule: () => void;
 }) {
   return (
     <div
@@ -175,6 +193,7 @@ function EventRow({
           <div className="font-medium">{c.fullName}</div>
           {c.role && <div className="text-xs text-muted-foreground">{c.role}</div>}
           <LinkedinLink url={c.linkedinUrl} />
+          <div className="mt-1"><ScheduleSummary candidate={c} /></div>
         </div>
       </div>
       <div className="text-sm">
@@ -187,6 +206,8 @@ function EventRow({
       </div>
       <StageBadge stage={c.stage} />
       <p className="line-clamp-2 text-sm text-muted-foreground">{c.notes || "—"}</p>
+      <div className="flex flex-wrap gap-2">
+      <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); onSchedule(); }}><CalendarCheck /> Schedule</Button>
       <Button
         variant="outline"
         size="sm"
@@ -197,6 +218,7 @@ function EventRow({
       >
         View / Edit
       </Button>
+      </div>
     </div>
   );
 }
