@@ -2,12 +2,19 @@ import type { Candidate } from "@/lib/candidates";
 
 export const CONFIRMATIONS = ["Awaiting candidate", "Confirmed", "Reschedule requested"] as const;
 export type Confirmation = (typeof CONFIRMATIONS)[number];
+export interface InterviewerAvailability {
+  name: string;
+  start: string;
+  end: string;
+}
 export interface InterviewSchedule {
   interviewers: string;
   duration: number;
   availability: string;
   confirmation: Confirmation;
   location: string;
+  interviewerAvailability?: InterviewerAvailability[];
+  availabilityDate?: string;
 }
 export const defaultSchedule: InterviewSchedule = {
   interviewers: "", duration: 30, availability: "", confirmation: "Awaiting candidate", location: "",
@@ -15,6 +22,42 @@ export const defaultSchedule: InterviewSchedule = {
 
 function interviewerNames(value: string) {
   return value.split(",").map((name) => name.trim().toLowerCase()).filter(Boolean);
+}
+
+function minutes(time: string) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
+  const [hours = 0, mins = 0] = time.split(":").map(Number);
+  return hours * 60 + mins;
+}
+
+export function availabilityReady(panel: InterviewerAvailability[]) {
+  const names = panel.map((person) => person.name.trim().toLowerCase());
+  return panel.length >= 2 && names.every(Boolean) && new Set(names).size === names.length &&
+    panel.every((person) => minutes(person.start) < minutes(person.end));
+}
+
+export function sharedTimeAvailable(panel: InterviewerAvailability[], date: string, time: string, duration: number, candidates: Candidate[], candidateId: string) {
+  if (!availabilityReady(panel) || !date || !Number.isFinite(duration) || duration <= 0) return false;
+  const start = minutes(time);
+  if (!panel.every((person) => start >= minutes(person.start) && start + duration <= minutes(person.end))) return false;
+  const proposed: Candidate = {
+    id: candidateId, fullName: "", role: "", linkedinUrl: "", interviewDate: date, interviewTime: time,
+    stage: "Interview Scheduled", notes: "", createdAt: "", updatedAt: "",
+    schedule: { ...defaultSchedule, duration, interviewers: panel.map((person) => person.name.trim()).join(", ") },
+  };
+  return scheduleConflicts(proposed, candidates).length === 0;
+}
+
+export function sharedTimeSlots(panel: InterviewerAvailability[], date: string, duration: number, candidates: Candidate[], candidateId: string) {
+  if (!availabilityReady(panel) || !date || !Number.isFinite(duration) || duration <= 0) return [];
+  const start = Math.max(...panel.map((person) => minutes(person.start)));
+  const end = Math.min(...panel.map((person) => minutes(person.end)));
+  const slots: string[] = [];
+  for (let value = start; value + duration <= end; value += 15) {
+    const time = `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+    if (sharedTimeAvailable(panel, date, time, duration, candidates, candidateId)) slots.push(time);
+  }
+  return slots;
 }
 
 export function scheduleConflicts(candidate: Candidate, candidates: Candidate[]) {
